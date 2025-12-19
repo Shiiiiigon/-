@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>古典文法マスター</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@700;900&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .font-serif { font-family: 'Noto Serif JP', serif; }
+        .animate-fade { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        const shuffleArray = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+        const Icon = ({ name, className = "", size = 24 }) => {
+            const icons = {
+                graduation: <path d="M22 10v6M2 10l10-5 10 5-10 5-10 5-10 5-10 5zM6 12v5c0 2 2 3 6 3s6-1 6-3v-5" />,
+                brain: <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54Zm5 0A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54Z" />,
+                info: <><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01" /></>,
+                home: <><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22" /></>,
+                check: <polyline points="20 6 9 17 4 12" />,
+                x: <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18" /></>
+            };
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {icons[name] || null}
+                </svg>
+            );
+        };
+
+        const GRAMMAR_DATA = {
+            verb: [
+                { type: '四段活用', forms: ['a', 'i', 'u', 'u', 'e', 'e'], example: '行く・書く' },
+                { type: '上一段活用', forms: ['i', 'i', 'iru', 'iru', 'ire', 'iyo'], example: '見る・居る・似る' },
+                { type: '上二段活用', forms: ['i', 'i', 'u', 'uru', 'ure', 'iyo'], example: '過ぐ・落つ' },
+                { type: '下一段活用', forms: ['e', 'e', 'eru', 'eru', 'ere', 'eyo'], example: '蹴る' },
+                { type: '下二段活用', forms: ['e', 'e', 'u', 'uru', 'ure', 'eyo'], example: '受く・求む' },
+                { type: 'カ行変格活用', forms: ['こ', 'き', 'く', 'くる', 'くれ', 'こ(よ)'], example: '来 (1語のみ)', isHenkaku: true },
+                { type: 'サ行変格活用', forms: ['せ', 'し', 'す', 'する', 'すれ', 'せよ'], example: 'す・おはす (および「〜す」が付く語)', isHenkaku: true },
+                { type: 'ナ行変格活用', forms: ['な', 'に', 'ぬ', 'ぬる', 'ぬれ', 'ね'], example: '死ぬ・往(去)ぬ (2語のみ)', isHenkaku: true },
+                { type: 'ラ行変格活用', forms: ['ら', 'り', 'り', 'る', 'れ', 'れ'], example: 'あり・をり・はべり・いまそかり (4語のみ)', isHenkaku: true }
+            ],
+            adj: [
+                { type: 'ク活用', forms: ['く', 'く', 'し', 'き', 'けれ', '○'], example: 'なし・高し' },
+                { type: 'シク活用', forms: ['しく', 'しく', 'し', 'しき', 'しけれ', '○'], example: 'をかし・いみじ' }
+            ],
+            adjVerb: [
+                { type: 'ナリ活用', forms: ['なら', 'なり・に', 'なり', 'なる', 'なれ', 'なれ'], example: 'あはれなり' },
+                { type: 'タリ活用', forms: ['たら', 'たり・と', 'たり', 'たる', 'たれ', 'たれ'], example: '堂々たり' }
+            ]
+        };
+
+        const QUESTIONS_POOL = [
+            // Lv.1: 基礎現代語訳
+            { level: 1, target: "行か・ず", context: "都へ「＿＿＿」ず。", question: "傍線部の訳として最も適当なものはどれ？", options: ["行かない", "行った", "行くので", "行こう"], answer: "行かない", explanation: "「ず」は打消の助動詞。未然形に接続し「〜ない」と訳します。" },
+            { level: 1, target: "死に・き", context: "つひに「＿＿＿」き。", question: "傍線部の訳として最も適当なものはどれ？", options: ["死んだ", "死なない", "死ぬだろう", "死ぬとき"], answer: "死んだ", explanation: "「き」は過去の助動詞。連用形に接続し「〜した」と訳します。" },
+            { level: 1, target: "あり", context: "竹取の翁といふ者「＿＿＿」けり。", question: "傍線部の訳として最も適当なものはどれ？", options: ["いた", "いない", "いるなら", "いよう"], answer: "いた", explanation: "ラ変「あり」の連用形＋過去「けり」。存在を表し「いた」と訳します。" },
+            { level: 1, target: "蹴よ", context: "「尻「＿＿＿」」と言ひたるに、", question: "傍線部の訳として最も適当なものはどれ？", options: ["蹴れ", "蹴るな", "蹴った", "蹴る"], answer: "蹴れ", explanation: "下一段「蹴る」の命令形。相手への命令を表します。" },
+            { level: 1, target: "見・む", context: "花を「＿＿＿」む。", question: "傍線部の訳として最も適当なものはどれ？", options: ["見よう", "見た", "見るので", "見れば"], answer: "見よう", explanation: "上一段「見る」の未然形＋意志「む」。" },
+            { level: 1, target: "寝（ね）・ず", context: "安きいも「＿＿＿」ず、", question: "傍線部の訳として最も適当なものはどれ？", options: ["寝ない", "寝た", "寝るので", "寝よう"], answer: "寝ない", explanation: "下二段「寝（ぬ）」の未然形。「ず」に繋がり打消となります。" },
+            { level: 1, target: "なし", context: "見ること「＿＿＿」。", question: "傍線部の訳として最も適当なものはどれ？", options: ["ない", "ある", "なくて", "ないので"], answer: "ない", explanation: "形容詞「なし」の終止形。言い切りで「ない」です。" },
+            { level: 1, target: "静かなり", context: "夜はいと「＿＿＿」。", question: "傍線部の訳として最も適当なものはどれ？", options: ["静かだ", "静かだった", "静かに", "静かであれば"], answer: "静かだ", explanation: "ナリ活用の終止形。指定・断定の「だ」に相当します。" },
+            { level: 1, target: "往（い）ぬ", context: "己が行かまほしき所へ「＿＿＿」。", question: "傍線部の訳として最も適当なものはどれ？", options: ["行ってしまった", "行かない", "行くので", "行きたい"], answer: "行ってしまった", explanation: "ナ変「往ぬ」の終止形。完了・去るの意味を含みます。" },
+            { level: 1, target: "似たり", context: "水のあわにぞ「＿＿＿」ける。", question: "傍線部の訳として最も適当なものはどれ？", options: ["似ていた", "似ていない", "似るだろう", "似れば"], answer: "似ていた", explanation: "上一段「似る」の連用形＋過去「ける」。" },
+
+            // Lv.2: 実践的な訳（接続助詞など）
+            { level: 2, target: "行け・ば", context: "立ちて「＿＿＿」ば、", question: "全体の訳として正しいものはどれ？", options: ["行くと", "行くならば", "行かないので", "行ったので"], answer: "行くと", explanation: "已然形＋「ば」は確定条件。偶然や原因を表し「〜と・〜ので」と訳します。" },
+            { level: 2, target: "死な・ば", context: "「＿＿＿」死ね。", question: "全体の訳として正しいものはどれ？", options: ["死ぬならば", "死ぬので", "死ぬとき", "死んだら"], answer: "死ぬならば", explanation: "未然形＋「ば」は仮定条件。「もし〜ならば」と訳します。" },
+            { level: 2, target: "過ぐる", context: "月日の「＿＿＿」はいと早し。", question: "傍線部の訳として最も適当なものはどれ？", options: ["過ぎるの", "過ぎない", "過ぎたとき", "過ぎれば"], answer: "過ぎるの", explanation: "上二段「過ぐ」の連体形。体言のように訳します。" },
+            { level: 2, target: "求め・ず", context: "薬を「＿＿＿」ず。", question: "傍線部の訳として最も適当なものはどれ？", options: ["求めない", "求めた", "求めるので", "求めれば"], answer: "求めない", explanation: "下二段「求む」の未然形。「ず」が続くため打消です。" },
+            { level: 2, target: "せ・む", context: "かいもちひ「＿＿＿」。", question: "傍線部の訳として最も適当なものはどれ？", options: ["しよう", "しない", "した", "すれば"], answer: "しよう", explanation: "サ変「す」の未然形＋意志「む」。" },
+            { level: 2, target: "侍り", context: "かたじけなく「＿＿＿」。", question: "傍線部の訳として最も適当なものはどれ？", options: ["ございます", "ございました", "ございません", "あれば"], answer: "ございます", explanation: "ラ変の丁寧語「侍り」の終止形。" },
+            { level: 2, target: "美しき", context: "「＿＿＿」稚児かな。", question: "傍線部の訳として最も適当なものはどれ？", options: ["かわいらしい", "かわいらしくない", "かわいらしくて", "かわいらしいので"], answer: "かわいらしい", explanation: "シク活用「美し」の連体形。" },
+            { level: 2, target: "あはれなる", context: "物語は「＿＿＿」こと多かり。", question: "傍線部の訳として最も適当なものはどれ？", options: ["しみじみと心打たれる", "しみじみとしていない", "しみじみとしたら", "しみじみとしていた"], answer: "しみじみと心打たれる", explanation: "ナリ活用「あはれなり」の連体形。" },
+            { level: 2, target: "書き・ける", context: "物語「＿＿＿」ける。", question: "傍線部の訳として最も適当なものはどれ？", options: ["書いていた", "書かない", "書くだろう", "書けば"], answer: "書いていた", explanation: "四段の連用形＋過去「ける」。" },
+            { level: 2, target: "漕げ", context: "「船とく「＿＿＿」。 」", question: "傍線部の訳として最も適当なものはどれ？", options: ["漕げ", "漕ぐ", "漕がない", "漕げば"], answer: "漕げ", explanation: "四段「漕ぐ」の命令形。" },
+
+            // Lv.3: 応用総合（資料の重要単語）
+            { level: 3, target: "得（う）", context: "かぐや姫を「＿＿＿」てしがな、", question: "傍線部の訳として最も適当なものはどれ？", options: ["手に入れ（たい）", "手に入れない", "手に入れるので", "手に入れたら"], answer: "手に入れ（たい）", explanation: "下二段「得（う）」の連用形。「てしがな」は自己の願望。" },
+            { level: 3, target: "落つる", context: "涙の「＿＿＿」を、", question: "傍線部の訳として最も適当なものはどれ？", options: ["落ちるのを", "落ちないので", "落ちたとき", "落ちれば"], answer: "落ちるのを", explanation: "上二段「落つ」の連体形。" },
+            { level: 3, target: "おはせ", context: "そこへ「＿＿＿」よ。", question: "傍線部の訳として最も適当なものはどれ？", options: ["いらっしゃい", "いらっしゃらない", "いらっしゃった", "いらっしゃれば"], answer: "いらっしゃい", explanation: "サ変「おはす（いらっしゃる）」の命令形。" },
+            { level: 3, target: "報ゆ", context: "恩を「＿＿＿」るる時、", question: "傍線部の訳として最も適当なものはどれ？", options: ["報いる", "報いない", "報いた", "報いれば"], answer: "報いる", explanation: "下二段「報ゆ」の連体形。" },
+            { level: 3, target: "居（ゐ）", context: "そこに「＿＿＿」る人、", question: "傍線部の訳として最も適当なものはどれ？", options: ["座っている", "座らない", "座るだろう", "座れば"], answer: "座っている", explanation: "上一段「居る」の連体形。" },
+            { level: 3, target: "をかしけれ", context: "夜なきこそ「＿＿＿」。", question: "傍線部の訳として最も適当なものはどれ？", options: ["趣がある", "趣がない", "趣があった", "趣があれば"], answer: "趣がある", explanation: "シク活用「をかし」の已然形。「こそ〜已然形」の係り結びです。" },
+            { level: 3, target: "書か・せ", context: "御返し「＿＿＿」給ふ。", question: "傍線部の訳として最も適当なものはどれ？", options: ["お書き（になる）", "書かせる", "書かない", "書いた"], answer: "お書き（になる）", explanation: "「せ給ふ」は最高敬語。尊敬の意味で訳します。" },
+            { level: 3, target: "あら・まほし", context: "かく「＿＿＿」まほし。", question: "全体の訳として正しいものはどれ？", options: ["ありたい", "ないだろう", "あるとき", "あれば"], answer: "ありたい", explanation: "ラ変連用形＋「まほし（願望）」。" },
+            { level: 3, target: "静かなら・ず", context: "いと「＿＿＿」ず。", question: "全体の訳として正しいものはどれ？", options: ["静かではない", "静かだ", "静かであれば", "静かだった"], answer: "静かではない", explanation: "ナリ活用未然形＋「ず」。" },
+            { level: 3, target: "来（き）・に・けり", context: "「＿＿＿」にけり。", question: "傍線部の訳として最も適当なものはどれ？", options: ["来た", "来ない", "来れば", "来るとき"], answer: "来た", explanation: "カ変連用形＋完了＋過去。動作の完了を表します。" }
+        ];
+
+        const App = () => {
+            const [mode, setMode] = useState('learn');
+            const [quizLevel, setQuizLevel] = useState(1);
+            const [currentCategory, setCurrentCategory] = useState('verb');
+            const [quizState, setQuizState] = useState({
+                active: false,
+                questions: [],
+                index: 0,
+                score: 0,
+                feedback: null,
+                completed: false
+            });
+
+            const startQuiz = () => {
+                const targetLv = Number(quizLevel);
+                const pool = QUESTIONS_POOL.filter(q => q.level <= targetLv);
+                const selected = shuffleArray(pool).slice(0, 10).map(q => ({
+                    ...q,
+                    shuffledOptions: shuffleArray(q.options)
+                }));
+                
+                setQuizState({
+                    active: true,
+                    questions: selected,
+                    index: 0,
+                    score: 0,
+                    feedback: null,
+                    completed: false
+                });
+            };
+
+            const resetState = () => {
+                setQuizState(prev => ({
+                    ...prev,
+                    active: false,
+                    completed: false,
+                    questions: [],
+                    index: 0,
+                    feedback: null
+                }));
+            };
+
+            const handleAnswer = (val) => {
+                const q = quizState.questions[quizState.index];
+                if (!q) return;
+                const isCorrect = val === q.answer;
+                setQuizState(prev => ({
+                    ...prev,
+                    feedback: isCorrect ? 'correct' : 'wrong',
+                    score: isCorrect ? prev.score + 1 : prev.score
+                }));
+            };
+
+            const next = () => {
+                if (quizState.index + 1 < quizState.questions.length) {
+                    setQuizState(prev => ({ ...prev, index: prev.index + 1, feedback: null }));
+                } else {
+                    setQuizState(prev => ({ ...prev, completed: true }));
+                }
+            };
+
+            const currentQ = quizState.questions && quizState.questions[quizState.index];
+
+            return (
+                <div className="min-h-screen p-4 md:p-8 max-w-4xl mx-auto">
+                    <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                        <div>
+                            <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3">
+                                <Icon name="graduation" className="text-indigo-600" size={32} />
+                                古典文法マスター
+                            </h1>
+                            <p className="text-slate-500 font-medium italic mt-1 font-serif">資料に基づいた実践的トレーニング。</p>
+                        </div>
+                        <div className="flex bg-white p-1 rounded-xl shadow-sm border border-slate-200">
+                            <button onClick={() => { setMode('learn'); resetState(); }} className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${mode === 'learn' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+                                学習モード
+                            </button>
+                            <button onClick={() => { setMode('quiz'); resetState(); }} className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${mode === 'quiz' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>
+                                クイズモード
+                            </button>
+                        </div>
+                    </header>
+
+                    {mode === 'learn' ? (
+                        <div className="space-y-6 animate-fade">
+                            <div className="flex gap-4 border-b border-slate-200 overflow-x-auto pb-1">
+                                {['verb', 'adj', 'adjVerb'].map(cat => (
+                                    <button key={cat} onClick={() => setCurrentCategory(cat)} className={`pb-3 px-4 text-sm font-bold relative whitespace-nowrap ${currentCategory === cat ? 'text-indigo-600' : 'text-slate-400'}`}>
+                                        {cat === 'verb' ? '動詞' : cat === 'adj' ? '形容詞' : '形容動詞'}
+                                        {currentCategory === cat && <div className="absolute bottom-0 left-0 right-0 h-1 bg-indigo-600 rounded-t-full" />}
+                                    </button>
+                                ))}
+                            </div>
+                            
+                            <div className="bg-indigo-50 p-5 rounded-2xl border border-indigo-100 flex items-start gap-4">
+                                <Icon name="info" className="text-indigo-600 mt-1" size={20} />
+                                <div className="text-sm text-indigo-900 leading-relaxed font-medium">
+                                    <p className="font-bold mb-1">学習のポイント：</p>
+                                    {currentCategory === 'verb' 
+                                        ? "正格活用は「音の変化」を覚え、変格活用は対象となる「単語」そのものを全て暗記しましょう。訳すときは直後の語に注目します。" 
+                                        : currentCategory === 'adj'
+                                            ? "形容詞の補助活用（カリ活用）は「連用形＋あり」から生まれた形です。助動詞が続く際に用いられます。まずは基本の「本活用」の響きを定着させましょう。"
+                                            : "形容動詞は語尾が「なり」「たり」で終わるものです。現代語の「〜だ」という判断の意味をイメージしましょう。"}
+                                </div>
+                            </div>
+
+                            <div className="grid gap-6">
+                                {GRAMMAR_DATA[currentCategory].map((item, idx) => (
+                                    <div key={idx} className={`bg-white rounded-2xl shadow-sm border overflow-hidden ${item.isHenkaku ? 'border-amber-200 ring-2 ring-amber-50' : 'border-slate-200'}`}>
+                                        <div className={`px-5 py-3 border-b flex justify-between items-center ${item.isHenkaku ? 'bg-amber-50 border-amber-100' : 'bg-slate-50 border-slate-100'}`}>
+                                            <h3 className="font-black text-slate-800 flex items-center gap-2">
+                                                {item.type}
+                                                {item.isHenkaku && <span className="text-[10px] bg-amber-500 text-white px-2 py-0.5 rounded-full">暗記必須</span>}
+                                            </h3>
+                                            <span className="text-[11px] text-slate-500 font-bold bg-white px-2 py-1 rounded-lg border border-slate-100">
+                                                {item.example}
+                                            </span>
+                                        </div>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-center text-sm">
+                                                <thead className="bg-slate-50/50 text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                                                    <tr>
+                                                        {['未然', '連用', '終止', '連体', '已然', '命令'].map(h => <th key={h} className="py-2">{h}</th>)}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr className="border-t border-slate-50">
+                                                        {item.forms.map((f, i) => (
+                                                            <td key={i} className={`py-4 font-bold ${item.isHenkaku ? 'text-amber-700' : 'text-slate-700'}`}>
+                                                                {f}
+                                                            </td>
+                                                        ))}
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="animate-fade">
+                            {!quizState.active ? (
+                                <div className="bg-white rounded-3xl p-8 shadow-xl border border-slate-200 text-center">
+                                    <Icon name="brain" className="text-indigo-600 mx-auto mb-6" size={48} />
+                                    <h2 className="text-2xl font-bold mb-6 text-slate-800 font-serif">10問 現代語訳トレーニング</h2>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                                        {[1, 2, 3].map(lv => (
+                                            <button key={lv} onClick={() => setQuizLevel(lv)} className={`p-6 rounded-2xl border-2 transition-all ${quizLevel === lv ? 'border-indigo-600 bg-indigo-50 ring-4 ring-indigo-100' : 'border-slate-100'}`}>
+                                                <div className="text-xs font-bold text-indigo-400 mb-1 uppercase tracking-widest">Lv.{lv}</div>
+                                                <div className="text-lg font-black text-slate-700">{lv === 1 ? '基本' : lv === 2 ? '実践' : '極'}</div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <button onClick={startQuiz} className="w-full md:w-auto px-16 py-4 bg-indigo-600 text-white rounded-2xl font-black shadow-lg hover:bg-indigo-700 active:scale-95 transition-all">挑戦する</button>
+                                </div>
+                            ) : quizState.completed ? (
+                                <div className="bg-white rounded-3xl p-12 shadow-xl border border-slate-200 text-center animate-fade">
+                                    <div className="text-6xl mb-6">🎯</div>
+                                    <h2 className="text-3xl font-black mb-6 text-slate-800">トレーニング完了！</h2>
+                                    <p className="text-slate-500 mb-8 font-bold text-xl">正解数: {quizState.score} / {quizState.questions.length}</p>
+                                    <button onClick={resetState} className="px-12 py-4 bg-slate-900 text-white rounded-2xl font-bold flex items-center gap-2 mx-auto hover:bg-slate-800 transition-all"><Icon name="home" size={20}/> メメニューに戻る</button>
+                                </div>
+                            ) : !currentQ ? (
+                                <div className="text-center p-20 bg-white rounded-3xl shadow-sm border border-slate-100">
+                                    <div className="animate-spin h-12 w-12 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+                                    <p className="text-slate-400 font-bold">問題を準備しています...</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-6">
+                                    <div className="bg-white rounded-3xl p-8 md:p-12 shadow-2xl border border-slate-200 relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-2 h-full bg-indigo-600" />
+                                        <div className="flex justify-between text-sm font-bold text-slate-400 mb-4 uppercase tracking-widest">
+                                            <span>Question {quizState.index + 1} / {quizState.questions.length}</span>
+                                            <span>Level {quizLevel}</span>
+                                        </div>
+                                        
+                                        <h3 className="text-xl font-black mb-8 leading-relaxed">
+                                            {currentQ.question}
+                                        </h3>
+
+                                        <div className="bg-slate-50 p-8 rounded-2xl mb-10 text-center border border-slate-100 flex items-center justify-center min-h-[120px]">
+                                            {currentQ.context ? (
+                                                <div className="text-2xl md:text-3xl font-serif leading-relaxed">
+                                                    {(currentQ.context || "").split('＿＿＿').map((part, i, arr) => (
+                                                        <span key={i}>
+                                                            {part}
+                                                            {i < arr.length - 1 && <span className="text-indigo-600 font-black border-b-4 border-indigo-200 px-2 mx-1 inline-block">「{currentQ.target}」</span>}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div className="text-5xl font-black text-indigo-900 tracking-tight">「{currentQ.target}」</div>
+                                            )}
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            {(currentQ.shuffledOptions || currentQ.options).map((opt, idx) => {
+                                                const isCorrectAns = opt === currentQ.answer;
+                                                let btnClass = "border-slate-100 hover:border-indigo-600 hover:bg-indigo-50";
+                                                if (quizState.feedback) {
+                                                    btnClass = isCorrectAns ? "border-green-500 bg-green-50 text-green-700 ring-4 ring-green-100" : "border-slate-50 text-slate-300 opacity-60";
+                                                }
+                                                return (
+                                                    <button key={idx} disabled={!!quizState.feedback} onClick={() => handleAnswer(opt)} className={`p-5 rounded-2xl text-left font-bold border-2 transition-all duration-200 ${btnClass} active:scale-95`}>
+                                                        {opt}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {quizState.feedback && (
+                                            <div className="mt-10 p-6 bg-slate-900 text-white rounded-2xl shadow-xl animate-fade">
+                                                <p className="font-bold mb-4 flex items-center gap-2 text-lg">
+                                                    {quizState.feedback === 'correct' ? 
+                                                        <span className="text-green-400 flex items-center gap-2 font-black"><Icon name="check" size={24}/> 正解です！</span> : 
+                                                        <span className="text-red-400 flex items-center gap-2 font-black"><Icon name="x" size={24}/> 不正解（正解: {currentQ.answer}）</span>
+                                                    }
+                                                </p>
+                                                <p className="text-slate-400 text-sm mb-6 leading-relaxed font-medium">{currentQ.explanation}</p>
+                                                <button onClick={next} className="w-full py-4 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold transition-all shadow-lg active:scale-95">次へ進む</button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
